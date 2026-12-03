@@ -8,12 +8,18 @@
       background: #0e1015;
       color: #e6e8ee;
       font-family: "Segoe UI", Tahoma, sans-serif;
-      padding: 22px 18px;
+      padding: 24px 16px;
       margin: 0;
     }
 
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
     h2 {
-      margin: 0 0 18px 14px;
+      margin: 0 0 18px 0;
+      text-align: center;
       letter-spacing: 0.4px;
     }
 
@@ -21,28 +27,14 @@
       background: #171a22;
       border: 1px solid #2b3040;
       border-radius: 3px;
-      padding: 15px;
+      padding: 16px;
       margin-bottom: 18px;
-      max-width: 780px;
-    }
-
-    .box-shift-right {
-      margin-left: 34px;
-    }
-
-    .box-shift-left {
-      margin-left: 6px;
-      max-width: 830px;
     }
 
     h3 {
-      margin: 0 0 10px 0;
-      font-size: 1.02rem;
+      margin: 0 0 12px 0;
+      font-size: 1.04rem;
     }
-
-    .nudge-1 { margin-left: 11px; }
-    .nudge-2 { margin-left: 23px; }
-    .nudge-3 { margin-left: 5px; }
 
     input, button {
       background: #0d0f14;
@@ -76,13 +68,19 @@
       color: #cbd5e1;
     }
 
+    .pick-info {
+      margin: 6px 0;
+      font-size: 0.88rem;
+      color: #93c5fd;
+      word-break: break-word;
+    }
+
     .file-item {
       background: #12151c;
       border: 1px solid #2a303e;
       border-radius: 3px;
       padding: 10px 12px;
       margin-top: 10px;
-      margin-left: 9px;
     }
 
     .hidden { display: none; }
@@ -90,40 +88,37 @@
   </style>
 </head>
 <body>
-  <h2>Kho File (.sb3 & Assets)</h2>
+  <div class="wrap">
+    <h2>Kho File (.sb3 & Assets)</h2>
 
-  <div class="box box-shift-left" id="loginBox">
-    <h3 class="nudge-1">Đăng nhập quản trị viên</h3>
-    <div class="nudge-2">
+    <div class="box" id="loginBox">
+      <h3>Đăng nhập quản trị viên</h3>
       <input id="u" placeholder="Tên quản trị viên" /><br>
       <input id="p" type="password" placeholder="Mật khẩu" /><br>
       <button type="button" id="loginBtn">Đăng nhập</button>
       <div class="msg" id="loginMsg"></div>
     </div>
-  </div>
 
-  <div class="box box-shift-right hidden" id="adminBox">
-    <h3 class="nudge-3">Đăng file</h3>
+    <div class="box hidden" id="adminBox">
+      <h3>Đăng file (hỗ trợ đăng nhiều file 1 lượt)</h3>
 
-    <div class="nudge-2">
       <input id="autoCode" type="password" placeholder="Mã vé nộp auto" />
       <button type="button" class="btn-sub" id="autoBtn">Kích hoạt vé auto</button>
-      <span class="msg" id="autoStatus"></span>
-    </div>
+      <span class="msg" id="autoStatus"></span><br><br>
 
-    <div class="nudge-1" style="margin-top:10px;">
-      <input id="fname" placeholder="Đặt tên file" /><br>
-      <input id="finput" type="file" accept=".sb3,.png,.jpg,.jpeg,.webp,.gif,.svg,image/*" /><br>
-      <small style="color:#9ca3af;">Ghi chú: file >75MB chờ 30p | >30MB chờ 1p | >7MB chờ 45s (vé auto miễn countdown).</small><br>
+      <input id="fname" placeholder="Đặt tên file (1 file) hoặc tên gốc (nhiều file)" /><br>
+      <input id="finput" type="file" multiple accept=".sb3,.png,.jpg,.jpeg,.webp,.gif,.svg,image/*" /><br>
+      <div class="pick-info" id="pickInfo">Chưa chọn file nào.</div>
+      <small style="color:#9ca3af;">Ghi chú: chọn 1 lần nhiều file (VD: 14 file) rồi bấm Add file. Tổng >75MB chờ 30p | >30MB chờ 1p | >7MB chờ 45s (vé auto miễn countdown).</small><br>
       <button type="button" id="addBtn" style="margin-top:8px;">Add file</button>
       <div class="msg" id="cdText"></div>
       <div class="msg" id="addMsg"></div>
     </div>
-  </div>
 
-  <div class="box box-shift-left">
-    <h3 class="nudge-2">Danh sách file</h3>
-    <div id="list"></div>
+    <div class="box">
+      <h3>Danh sách file (<span id="countText">0</span>)</h3>
+      <div id="list"></div>
+    </div>
   </div>
 
   <script>
@@ -132,7 +127,7 @@
     const AUTO_PASS = "cunken@2026@buitrananhquan";
     const MB = 1024 * 1024;
 
-    let pickedFile = null;
+    let pickedFiles = [];
     let timer = null;
     let items = [];
 
@@ -149,10 +144,12 @@
 
     const fnameInput = document.getElementById("fname");
     const finputEl = document.getElementById("finput");
+    const pickInfo = document.getElementById("pickInfo");
     const addBtn = document.getElementById("addBtn");
     const cdText = document.getElementById("cdText");
     const addMsg = document.getElementById("addMsg");
     const listEl = document.getElementById("list");
+    const countText = document.getElementById("countText");
 
     function hasAuto() {
       return localStorage.getItem("auto_ok") === "1";
@@ -195,9 +192,15 @@
     });
 
     finputEl.addEventListener("change", (e) => {
-      pickedFile = e.target.files && e.target.files[0] ? e.target.files[0] : null;
-      if (pickedFile && !fnameInput.value.trim()) {
-        fnameInput.value = pickedFile.name.replace(/\.[^/.]+$/, "");
+      pickedFiles = e.target.files ? Array.from(e.target.files) : [];
+      if (pickedFiles.length === 0) {
+        pickInfo.textContent = "Chưa chọn file nào.";
+        return;
+      }
+      const totalMB = (pickedFiles.reduce((sum, f) => sum + f.size, 0) / MB).toFixed(2);
+      pickInfo.textContent = `Đã chọn ${pickedFiles.length} file (tổng ${totalMB} MB)`;
+      if (pickedFiles.length === 1 && !fnameInput.value.trim()) {
+        fnameInput.value = pickedFiles[0].name.replace(/\.[^/.]+$/, "");
       }
     });
 
@@ -210,31 +213,49 @@
     }
 
     addBtn.addEventListener("click", () => {
-      if (!pickedFile) {
-        addMsg.textContent = "Chưa chọn file.";
+      if (pickedFiles.length === 0) {
+        addMsg.textContent = "Chưa chọn file nào.";
         return;
       }
-      const ext = pickedFile.name.includes(".")
-        ? pickedFile.name.slice(pickedFile.name.lastIndexOf(".")).toLowerCase()
-        : "";
-      const baseName = fnameInput.value.trim() || pickedFile.name.replace(/\.[^/.]+$/, "");
-      const finalName = baseName.toLowerCase().endsWith(ext) ? baseName : baseName + ext;
-      const url = URL.createObjectURL(pickedFile);
-      const sizeBytes = pickedFile.size;
 
-      items.unshift({
-        name: finalName,
-        url,
-        mb: (sizeBytes / MB).toFixed(2)
+      const customBase = fnameInput.value.trim().replace(/[\\/:*?"<>|]/g, "-");
+      let totalBytes = 0;
+      const addedNames = [];
+
+      pickedFiles.forEach((f, idx) => {
+        totalBytes += f.size;
+        const ext = f.name.includes(".")
+          ? f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
+          : "";
+        const origBase = f.name.replace(/\.[^/.]+$/, "");
+
+        let baseName;
+        if (pickedFiles.length === 1) {
+          baseName = customBase || origBase;
+        } else {
+          baseName = customBase ? `${customBase}-${idx + 1}` : origBase;
+        }
+
+        const finalName = baseName.toLowerCase().endsWith(ext) ? baseName : baseName + ext;
+        const url = URL.createObjectURL(f);
+
+        items.unshift({
+          name: finalName,
+          url,
+          mb: (f.size / MB).toFixed(2)
+        });
+        addedNames.push(finalName);
       });
-      render();
 
-      addMsg.textContent = "Đã thêm: " + finalName;
+      render();
+      addMsg.textContent = `Đã thêm ${addedNames.length} file: ${addedNames.join(", ")}`;
+
       fnameInput.value = "";
       finputEl.value = "";
-      pickedFile = null;
+      pickedFiles = [];
+      pickInfo.textContent = "Chưa chọn file nào.";
 
-      const sec = getCd(sizeBytes);
+      const sec = getCd(totalBytes);
       if (sec > 0) {
         localStorage.setItem("cd_end", String(Date.now() + sec * 1000));
         runCd();
@@ -263,6 +284,7 @@
     }
 
     function render() {
+      countText.textContent = String(items.length);
       listEl.innerHTML = items.map((x) => `
         <div class="file-item">
           <b>${x.name}</b> (${x.mb} MB)<br>
